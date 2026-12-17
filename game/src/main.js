@@ -1,4 +1,4 @@
-// Moonvault — a tiny stealth heist in three acts.
+// Moonvault: The Art of Disappearing — a cinematic top-down stealth heist.
 // Slip past patrolling guards and their vision cones, steal the Moonstone,
 // and reach the exit unseen. Crouch in hedges, duck under laser beams, throw
 // pebbles to pull patrols out of position, and hack terminals to blind the
@@ -13,6 +13,11 @@ import { makeGuard, makeCamera, stepGuard, stepCamera, hearNoise, collides, play
 import { dist, segmentHitsRect } from './vision.js';
 import { render, TITLE_BUTTONS } from './render.js';
 import { SoundBank } from './audio.js';
+import {
+  SMOKE, makeSmokeCloud, playerInSmoke, stepSmoke,
+  makeCloseCallTracker, stepCloseCall, escalation,
+} from './tools.js';
+import { ARCHETYPES } from './guards.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -39,6 +44,9 @@ const g = {
   particles: [],
   rings: [],
   pebbleFlights: [],
+  smoke: [],
+  closeCalls: makeCloseCallTracker(),
+  alertLabel: 'CALM',
   banner: { text: '', sub: '', t: 0 },
   hackProgress: 0,
   systemsDown: false,
@@ -74,7 +82,7 @@ function loadLevel(index, mode = 'play') {
   g.player = {
     x: g.level.start.x, y: g.level.start.y, facing: -Math.PI / 2,
     crouching: false, sprinting: false, moving: false, hidden: false,
-    hasGem: false, pebbles: 5, walkPhase: 0,
+    hasGem: false, pebbles: 5, smoke: SMOKE.perLevel, inSmoke: false, walkPhase: 0,
   };
   g.guards = g.level.guards.map((spec, i) => makeGuard(spec, i));
   g.cameras = g.level.cameras.map((spec, i) => makeCamera(spec, i));
@@ -87,6 +95,9 @@ function loadLevel(index, mode = 'play') {
   g.particles = [];
   g.rings = [];
   g.pebbleFlights = [];
+  g.smoke = [];
+  g.closeCalls = makeCloseCallTracker();
+  g.alertLabel = 'CALM';
   g.hackProgress = 0;
   g.systemsDown = false;
   g.systemsDownFor = 0;
@@ -126,6 +137,21 @@ function landPebble(x, y) {
   if (events.length) announce('🪨 A patrol turns toward the sound…', '', 1.5);
 }
 
+// Drop a smoke bomb at your feet: meters freeze inside the cloud, but the
+// hiss pulls every nearby patrol to the spot you vanished from.
+function dropSmoke() {
+  const p = g.player;
+  if (g.mode !== 'play' || p.smoke <= 0) return;
+  p.smoke--;
+  g.smoke.push(makeSmokeCloud(p.x, p.y));
+  burst(p.x, p.y, '#cfd8e6', 30, 120);
+  sound.ensure();
+  sound.smoke?.();
+  const events = [];
+  for (const guard of g.guards) hearNoise(guard, p.x, p.y, SMOKE.hissRadius, events);
+  announce('💨 Vanished!', 'Smoke breaks every line of sight — move, now.', 1.8);
+}
+
 function raiseAlarmAt(x, y, why) {
   g.detections++;
   g.alarmFlash = 1;
@@ -148,7 +174,7 @@ function finishLevel() {
   const stars = ghost && g.lootCount >= g.loot.length - 1 ? 3 : score >= 1250 ? 2 : 1;
   g.lastResult = {
     score, ghost, stars, grade: stars === 3 ? 'S' : stars === 2 ? 'A' : 'B',
-    loot: g.lootCount, lootTotal: g.loot.length, detections: g.detections,
+    loot: g.lootCount, lootTotal: g.loot.length, detections: g.detections, closeCalls: g.closeCalls.paid,
     time: g.levelTime, timeBonus,
   };
   g.totalScore += score;
@@ -267,6 +293,8 @@ function step(dt) {
   g.particles = g.particles.filter((p) => p.life > 0);
   for (const r of g.rings) { r.r += r.grow * dt; r.alpha -= dt * 1.5; }
   g.rings = g.rings.filter((r) => r.alpha > 0);
+  g.smoke = stepSmoke(g.smoke, dt);
+  if (g.player) g.player.inSmoke = playerInSmoke(g.player, g.smoke);
 
   if (g.mode === 'title') {
     // The gallery lives behind the title: guards patrol, cameras sweep.
@@ -297,7 +325,15 @@ function step(dt) {
   g.pebbleFlights = g.pebbleFlights.filter((p) => p.t < 1);
 
   const events = [];
-  const ctx = { player: g.player, level: g.level, blockers: blockers(), solids: g.level.solids, time: g.time };
+  const esc = escalation(g.detections);
+  g.alertLabel = esc.label;
+  const lanternLamps = g.guards
+    .filter((gd) => gd.kind === 'lantern')
+    .map((gd) => ({ x: gd.x, y: gd.y, r: ARCHETYPES.lantern.lampRadius }));
+  const ctx = {
+    player: g.player, level: g.level, blockers: blockers(), solids: g.level.solids,
+    time: g.time, escalation: esc, lanternLamps,
+  };
   for (const guard of g.guards) stepGuard(guard, dt, ctx, events);
   for (const cam of g.cameras) stepCamera(cam, dt, { ...ctx, disabled: g.systemsDown }, events);
 
@@ -321,6 +357,15 @@ function step(dt) {
 
   g.worstMeter = Math.max(0, ...g.guards.map((x) => x.meter), ...g.cameras.map((x) => x.meter));
   sound.setTension(g.worstMeter);
+  // Close-call bonus: a meter that nearly filled, then cooled, pays out.
+  const alarmed = g.guards.some((x) => x.state === 'chase');
+  const paid = stepCloseCall(g.closeCalls, g.worstMeter, alarmed);
+  if (paid) {
+    g.score += paid.bonus;
+    burst(g.player.x, g.player.y - 24, '#7fe8dc', 20, 95);
+    sound.closeCall?.();
+    announce(`😮‍💨 Close call!  +${paid.bonus}`, 'The eye nearly opened — and blinked.', 1.9);
+  }
 }
 
 // ---- Input ---------------------------------------------------------------
@@ -349,6 +394,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (key === 'r' && (g.mode === 'play' || g.mode === 'pause')) { loadLevel(g.levelIndex); return; }
+  if (key === 'q') { dropSmoke(); return; }
   g.keys.add(key === 'shift' ? 'shift' : key);
 });
 window.addEventListener('keyup', (e) => g.keys.delete(e.key.toLowerCase()));
@@ -381,38 +427,65 @@ function startRun(level) {
   loadLevel(level);
 }
 
-// ---- Screenshot staging (?shot=title|play|alert|win) ----------------------
+// ---- Screenshot staging (?shot=title|play|fern|alert|win) -----------------
 // Poses the real simulation in a photogenic moment; every pixel is the game's
 // own renderer. Used for the entry screenshots, harmless in normal play.
 function stageShot(name) {
   if (name === 'title') {
     loadLevel(0, 'title');
-    g.guards[0].x = 300; g.guards[0].y = 185; g.guards[0].facing = 0.35;
+    g.guards[0].x = 330; g.guards[0].y = 215; g.guards[0].facing = 0.3;
     Object.assign(g.player, { x: 215, y: 565, facing: -0.5, crouching: true });
-    g.guards[1].x = 1040; g.guards[1].y = 555; g.guards[1].facing = -2.35;
+    g.guards[1].x = 1030; g.guards[1].y = 545; g.guards[1].facing = -2.3;
     g.time = 4.2;
   } else if (name === 'play') {
+    // Near discovery in the Grand Gallery: crouched behind the winged statue
+    // as an amber cone sweeps past, pebble mid-flight, camera cone crossing.
     loadLevel(0, 'play');
-    g.time = 9.5; g.levelTime = 47; g.score = 300; g.lootCount = 2;
+    g.time = 9.5; g.levelTime = 47; g.score = 450; g.lootCount = 2;
     g.loot[0].taken = true; g.loot[3].taken = true;
-    Object.assign(g.player, { x: 560, y: 392, facing: -0.7, crouching: true, pebbles: 4 });
-    Object.assign(g.guards[0], { x: 715, y: 245, facing: 2.35, meter: 0.38, state: 'investigate' });
-    Object.assign(g.guards[1], { x: 1060, y: 560, facing: -1.5, meter: 0 });
-    g.worstMeter = 0.38;
-    g.pebbleFlights.push({ x0: 560, y0: 384, x1: 800, y1: 250, t: 0.55, dur: 1 });
+    Object.assign(g.player, { x: 598, y: 398, facing: -0.85, crouching: true, pebbles: 4, smoke: 2 });
+    Object.assign(g.guards[0], { x: 730, y: 258, facing: 2.42, meter: 0.62, state: 'investigate' });
+    Object.assign(g.guards[1], { x: 1045, y: 520, facing: -1.65, meter: 0 });
+    g.cameras[0].angle = 2.75; g.cameras[0].meter = 0.3;
+    g.worstMeter = 0.62;
+    g.pebbleFlights.push({ x0: 598, y0: 388, x1: 842, y1: 238, t: 0.52, dur: 1 });
+    g.rings.push({ x: 842, y: 238, r: 30, alpha: 0.55, grow: 190 });
     g.banner = { text: '', sub: '', t: 0 };
+  } else if (name === 'fern') {
+    // The Conservatory security web: laser beam, sweeping cameras, an elite
+    // in crimson, and a smoke cloud covering the crossing.
+    loadLevel(1, 'play');
+    g.time = 11.2; g.levelTime = 74; g.score = 900; g.lootCount = 3; g.detections = 1;
+    g.alertLabel = 'STIRRED';
+    g.loot[0].taken = true; g.loot[1].taken = true; g.loot[4].taken = true;
+    Object.assign(g.player, { x: 1100, y: 512, facing: 0.35, crouching: true, pebbles: 3, smoke: 1, inSmoke: true });
+    g.smoke.push(makeSmokeCloud(968, 496));
+    g.smoke[0].t = 1.1;
+    Object.assign(g.guards[2], { x: 1058, y: 382, facing: 1.95, meter: 0.44, state: 'investigate' });
+    Object.assign(g.guards[1], { x: 660, y: 190, facing: 0.9, meter: 0 });
+    Object.assign(g.guards[0], { x: 250, y: 575, facing: -0.4, meter: 0 });
+    g.cameras[0].angle = 0.55; g.cameras[1].angle = 1.15; g.cameras[1].meter = 0.36;
+    g.worstMeter = 0.44;
+    g.banner = { text: '💨 Vanished!', sub: 'Smoke breaks every line of sight — move, now.', t: 2.4 };
   } else if (name === 'alert') {
+    // The Astral Vault climax: Moonstone in hand, elite closing in, twin
+    // lasers and both cameras between the thief and the door.
     loadLevel(2, 'play');
-    g.time = 13.7; g.levelTime = 96; g.score = 1300; g.lootCount = 2; g.detections = 1;
-    g.loot[0].taken = true; g.loot[4].taken = true;
-    Object.assign(g.player, { x: 640, y: 252, facing: -Math.PI / 2, hasGem: true, pebbles: 3 });
-    Object.assign(g.guards[0], { x: 468, y: 238, facing: 0.55, meter: 0.78, state: 'investigate' });
-    Object.assign(g.guards[3], { x: 700, y: 470, facing: -1.9, meter: 0.22 });
-    g.worstMeter = 0.78;
+    g.time = 13.7; g.levelTime = 96; g.score = 1750; g.lootCount = 3; g.detections = 1;
+    g.alertLabel = 'STIRRED';
+    g.loot[0].taken = true; g.loot[4].taken = true; g.loot[5].taken = true;
+    Object.assign(g.player, { x: 640, y: 252, facing: Math.PI / 2, hasGem: true, pebbles: 3, smoke: 1 });
+    Object.assign(g.guards[0], { x: 468, y: 228, facing: 0.42, meter: 0.82, state: 'investigate' });
+    Object.assign(g.guards[3], { x: 715, y: 575, facing: -1.95, meter: 0.3 });
+    Object.assign(g.guards[1], { x: 185, y: 430, facing: 1.2, meter: 0 });
+    Object.assign(g.guards[2], { x: 1095, y: 430, facing: 1.95, meter: 0 });
+    g.cameras[0].angle = 0.25; g.cameras[1].angle = 2.9;
+    g.worstMeter = 0.82;
     g.banner = { text: '💎 The First Moonstone is yours!', sub: 'Now reach the EXIT — the way out is watched.', t: 3 };
   } else if (name === 'win') {
     loadLevel(0, 'play');
     g.time = 7.3; g.levelTime = 83; g.lootCount = 4; g.detections = 0;
+    g.closeCalls.paid = 2;
     g.loot.forEach((c, i) => { c.taken = i < 4; });
     Object.assign(g.player, { x: 150, y: 140, facing: 2.6, hasGem: true });
     Object.assign(g.guards[0], { x: 640, y: 330, facing: 1.2, meter: 0 });

@@ -70,6 +70,8 @@ export class SoundBank {
   footstep(pan, loudness) { this.noise(0.07, { gain: 0.05 * loudness, freq: 320, pan }); }
   playerStep(sprinting) { this.noise(0.05, { gain: sprinting ? 0.05 : 0.018, freq: 480 }); }
   pebbleThrow() { this.noise(0.16, { gain: 0.03, freq: 1800 }); }
+  smoke() { this.noise(0.7, { gain: 0.11, freq: 900 }); this.noise(0.45, { gain: 0.06, freq: 2400, delay: 0.08 }); }
+  closeCall() { this.tone(1568, 0.16, { gain: 0.07 }); this.tone(2093, 0.24, { gain: 0.07, delay: 0.09 }); }
   pebbleLand(pan) { this.tone(2100, 0.09, { gain: 0.06, pan }); this.tone(1500, 0.12, { gain: 0.04, pan, delay: 0.09 }); }
   loot() { this.tone(1320, 0.12, { gain: 0.08 }); this.tone(1980, 0.18, { gain: 0.07, delay: 0.07 }); }
   gem() { [880, 1174, 1568, 2093].forEach((f, i) => this.tone(f, 0.35, { gain: 0.09, delay: i * 0.09 })); }

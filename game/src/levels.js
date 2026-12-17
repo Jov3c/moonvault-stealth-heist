@@ -25,7 +25,7 @@ export const LEVELS = [
   {
     name: 'I · The Gilded Gallery',
     brief: 'The Moonstone sleeps in the east vitrine. Two guards, one camera, no second chances.',
-    theme: { floorA: '#16233d', floorB: '#131e35', rug: '#5b2340', trim: '#c9a45c', wall: '#2a3a5f', wallTop: '#3d5484' },
+    theme: { floorA: '#2b3852', floorB: '#25324a', rug: '#6e2440', trim: '#c9a45c', wall: '#33456e', wallTop: '#4a6396' },
     start: { x: 110, y: 610 },
     gem: { x: 1140, y: 168, label: 'the Moonstone' },
     exit: { x: 96, y: 158 },
@@ -46,17 +46,24 @@ export const LEVELS = [
     lamps: [{ x: 640, y: 165, r: 150 }, { x: 1055, y: 525, r: 140 }, { x: 230, y: 550, r: 130 }, { x: 1140, y: 168, r: 110 }],
     guards: [
       { path: [[520, 210], [760, 210], [760, 420], [520, 420]], speed: 62 },
-      { path: [[960, 600], [1165, 600], [1165, 330], [960, 330]], speed: 58 },
+      { path: [[960, 600], [1165, 600], [1165, 330], [960, 330]], speed: 58, kind: 'lantern' },
     ],
     cameras: [{ x: 893, y: 332, base: Math.PI, sweep: 0.75, speed: 0.55 }],
     lasers: [],
     terminal: { x: 470, y: 640 },
+    decor: {
+      windows: [300, 640, 1080],
+      cases: [[170, 148, 'vase', 'MING VASE'], [478, 148, 'crown', 'CROWN OF ASH'], [800, 148, 'mask', 'GOLD MASK'], [1140, 330, 'egg', 'IMPERIAL EGG'], [170, 648, 'chalice', 'SUN CHALICE'], [700, 648, 'orb', 'ASTRAL ORB']],
+      ropes: [[980, 262, 1130, 262], [120, 392, 270, 392], [500, 268, 650, 268]],
+      benches: [[770, 345, 0], [250, 560, 1.57]],
+      candelabra: [[430, 120], [850, 120], [430, 610], [850, 610]],
+    },
     loot: [[545, 140], [180, 120], [1055, 600], [330, 610], [760, 640]],
   },
   {
     name: 'II · The Midnight Conservatory',
     brief: 'Glass, ferns and a tripwire across the orchid walk. Crouch to duck under the beam.',
-    theme: { floorA: '#12291f', floorB: '#0f231a', rug: '#274d3a', trim: '#9fd8b4', wall: '#1e4030', wallTop: '#2c5c45' },
+    theme: { floorA: '#1d3a2c', floorB: '#183325', rug: '#2f5c44', trim: '#9fd8b4', wall: '#26503a', wallTop: '#37755a' },
     start: { x: 110, y: 110 },
     gem: { x: 1150, y: 600, label: 'the Verdant Heart' },
     exit: { x: 1150, y: 172 },
@@ -79,7 +86,7 @@ export const LEVELS = [
     guards: [
       { path: [[150, 640], [350, 640], [350, 500], [150, 500]], speed: 64 },
       { path: [[560, 275], [760, 275], [760, 105], [560, 105]], speed: 66 },
-      { path: [[960, 180], [1160, 180], [1160, 420], [960, 420]], speed: 60 },
+      { path: [[960, 180], [1160, 180], [1160, 420], [960, 420]], speed: 60, kind: 'elite' },
     ],
     cameras: [
       { x: 413, y: 382, base: 0, sweep: 0.8, speed: 0.6 },
@@ -87,12 +94,19 @@ export const LEVELS = [
     ],
     lasers: [{ x1: 856, y1: 520, x2: 1246, y2: 520 }],
     terminal: { x: 640, y: 650 },
+    decor: {
+      windows: [210, 640, 1050],
+      cases: [[215, 148, 'egg', 'ORCHID EGG'], [920, 148, 'vase', 'FERN VASE'], [470, 648, 'orb', 'MOON ORB'], [210, 648, 'mask', 'JADE MASK']],
+      ropes: [[520, 430, 700, 430], [920, 560, 1080, 560]],
+      benches: [[640, 445, 0], [330, 250, 1.57]],
+      candelabra: [[460, 210], [790, 210], [460, 560], [790, 560]],
+    },
     loot: [[210, 110], [640, 640], [1150, 250], [330, 380], [760, 560], [120, 640]],
   },
   {
     name: 'III · The Moonvault Itself',
     brief: 'Four guards, two cameras, twin beams. Ghost it, and the night is yours.',
-    theme: { floorA: '#1d1830', floorB: '#181327', rug: '#3d2a5e', trim: '#d8c27a', wall: '#322a52', wallTop: '#4a3f78' },
+    theme: { floorA: '#2c2450', floorB: '#251e44', rug: '#4a3470', trim: '#d8c27a', wall: '#40346e', wallTop: '#5d4c9c' },
     start: { x: 640, y: 652 },
     gem: { x: 640, y: 120, label: 'the First Moonstone' },
     exit: { x: 110, y: 592 },
@@ -111,10 +125,10 @@ export const LEVELS = [
     paintings: [[150, 40], [1060, 40], [40, 470], [1196, 470]],
     lamps: [{ x: 640, y: 130, r: 150 }, { x: 210, y: 360, r: 140 }, { x: 1070, y: 360, r: 140 }, { x: 640, y: 580, r: 130 }],
     guards: [
-      { path: [[470, 230], [810, 230], [810, 130], [470, 130]], speed: 66 },
+      { path: [[470, 230], [810, 230], [810, 130], [470, 130]], speed: 66, kind: 'elite' },
       { path: [[120, 580], [120, 240], [255, 240], [255, 580]], speed: 62 },
       { path: [[1160, 240], [1160, 580], [1025, 580], [1025, 240]], speed: 62 },
-      { path: [[460, 545], [820, 545], [820, 612], [460, 612]], speed: 70 },
+      { path: [[460, 545], [820, 545], [820, 612], [460, 612]], speed: 70, kind: 'lantern' },
     ],
     cameras: [
       { x: 313, y: 360, base: 0, sweep: 0.85, speed: 0.65 },
@@ -125,6 +139,13 @@ export const LEVELS = [
       { x1: 430, y1: 496, x2: 850, y2: 496 },
     ],
     terminal: { x: 1160, y: 640 },
+    decor: {
+      windows: [210, 640, 1070],
+      cases: [[420, 148, 'sword', 'MOONBLADE'], [860, 148, 'crown', 'STAR CROWN'], [210, 648, 'chalice', 'VOID CUP'], [1070, 648, 'egg', 'ECLIPSE EGG']],
+      ropes: [[520, 262, 760, 262], [120, 470, 270, 470], [1010, 470, 1160, 470]],
+      benches: [[180, 620, 0], [1100, 620, 0]],
+      candelabra: [[380, 130], [900, 130], [380, 620], [900, 620]],
+    },
     loot: [[640, 230], [140, 110], [1140, 110], [640, 640], [330, 640], [950, 640], [180, 640]],
   },
 ];

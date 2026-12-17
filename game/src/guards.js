@@ -12,6 +12,16 @@ export const GUARD = {
 };
 export const CAMERA = { range: 250, halfAngle: 0.5 };
 
+// Three guard archetypes, readable at a glance by silhouette and colour:
+// patrol (navy, standard), elite (crimson cape and plume, longer sight,
+// faster to certainty, shrugs off distant pebbles), lantern keeper (carries
+// a moving pool of lamplight that exposes you even outside the cone's core).
+export const ARCHETYPES = {
+  patrol: { range: 235, halfAngle: 0.62, noticeMul: 1, hearMul: 1 },
+  elite: { range: 292, halfAngle: 0.58, noticeMul: 1.35, hearMul: 0.45 },
+  lantern: { range: 225, halfAngle: 0.66, noticeMul: 1.05, hearMul: 1, lampRadius: 128 },
+};
+
 export function makeGuard(spec, index) {
   const [x, y] = spec.path[0];
   const [nx, ny] = spec.path[1] ?? spec.path[0];
@@ -21,7 +31,7 @@ export function makeGuard(spec, index) {
     facing: Math.atan2(ny - y, nx - x),
     state: 'patrol', meter: 0, wait: 0, lookPhase: index * 1.7,
     target: null, lastSeen: null, loseTimer: 0, stepTimer: Math.random() * 0.4,
-    seenNow: false, alertedOnce: false,
+    seenNow: false, alertedOnce: false, kind: spec.kind ?? 'patrol',
   };
 }
 
@@ -31,7 +41,8 @@ export function makeCamera(spec, index) {
 
 // How fast a watcher notices the player right now, 0..~1.4 per second.
 // Distance, lamplight, crouching, sprinting and hiding in a hedge all count.
-export function noticeRate(watcher, player, level, blockers, range, halfAngle, facing) {
+export function noticeRate(watcher, player, level, blockers, range, halfAngle, facing, extraLamps = []) {
+  if (player.inSmoke) return 0; // inside a smoke cloud, no meter can build
   const d = dist(watcher.x, watcher.y, player.x, player.y);
   if (d > range) return 0;
   const toPlayer = Math.atan2(player.y - watcher.y, player.x - watcher.x);
@@ -41,7 +52,7 @@ export function noticeRate(watcher, player, level, blockers, range, halfAngle, f
   if (!hasLineOfSight(watcher.x, watcher.y, player.x, player.y, blockers)) return 0;
   if (player.hidden && d > 70) return 0; // deep in a hedge, effectively invisible
   let rate = 1.25 - 0.85 * (d / range);
-  rate *= 0.45 + 0.9 * lightAt(player.x, player.y, level.lamps);
+  rate *= 0.45 + 0.9 * lightAt(player.x, player.y, [...level.lamps, ...extraLamps]);
   if (player.crouching) rate *= 0.5;
   if (player.sprinting) rate *= 1.45;
   if (player.moving && !player.crouching) rate *= 1.15;
@@ -75,7 +86,7 @@ export function collides(x, y, r, solids) {
 
 export function hearNoise(g, x, y, radius, events) {
   if (g.state === 'chase') return;
-  if (dist(g.x, g.y, x, y) > radius) return;
+  if (dist(g.x, g.y, x, y) > radius * ARCHETYPES[g.kind].hearMul) return;
   g.state = 'investigate';
   g.target = { x, y };
   g.wait = 0;
@@ -86,7 +97,9 @@ export function hearNoise(g, x, y, radius, events) {
 // (alarm raised, player caught, footsteps for the sound bank).
 export function stepGuard(g, dt, ctx, events) {
   const { player, level, blockers, solids, time } = ctx;
-  const rate = noticeRate(g, player, level, blockers, GUARD.range, GUARD.halfAngle, g.facing);
+  const arch = ARCHETYPES[g.kind];
+  const patrolMul = ctx.escalation?.patrolMul ?? 1;
+  const rate = noticeRate(g, player, level, blockers, arch.range, arch.halfAngle, g.facing, ctx.lanternLamps ?? []) * arch.noticeMul;
   g.seenNow = rate > 0;
   if (rate > 0) {
     g.meter = Math.min(1, g.meter + rate * dt);
@@ -116,16 +129,16 @@ export function stepGuard(g, dt, ctx, events) {
       g.facing = angleLerp(g.facing, base + Math.sin(time * 1.4 + g.lookPhase) * 0.7, Math.min(1, 3 * dt));
     } else {
       const wp = g.home[g.wp];
-      if (moveToward(g, wp.x, wp.y, g.speed, dt, solids)) {
+      if (moveToward(g, wp.x, wp.y, g.speed * patrolMul, dt, solids)) {
         g.wp = (g.wp + 1) % g.home.length;
         g.wait = 1.1;
       }
     }
   } else if (g.state === 'investigate') {
-    if (g.target && moveToward(g, g.target.x, g.target.y, GUARD.investigateSpeed, dt, solids)) {
+    if (g.target && moveToward(g, g.target.x, g.target.y, GUARD.investigateSpeed * patrolMul, dt, solids)) {
       g.wait += dt;
       g.facing = angleLerp(g.facing, g.facing + Math.sin(time * 2.2 + g.lookPhase) * 0.04, 0.5);
-      if (g.wait > 1.6 && g.meter < 0.25) {
+      if (g.wait > 1.6 * (ctx.escalation?.investigateMul ?? 1) && g.meter < 0.25) {
         g.state = 'return'; g.wait = 0;
       }
     }
