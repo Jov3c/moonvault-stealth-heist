@@ -41,8 +41,17 @@ Three hand-built heists, one legendary artifact:
   bombs (Q) that break every line of sight while the hiss draws guards to
   where you vanished, and terminals that blind cameras and lasers for
   twelve seconds. Crouch to duck under laser beams.
-- **Ghost scoring.** Loot, time, close calls and a PERFECT GHOST bonus for
-  the never-seen, graded with stars at the getaway panel.
+- **The building itself escalates.** A SecurityDirector drives the museum's
+  lighting by alert level — moonlight navy when CALM, amber warmth when
+  STIRRED, a crimson wash with sweeping corner beacons when HUNTING, a
+  pulsing red edge in LOCKDOWN. One glance at the room tells you how badly
+  the night is going, before you read a single HUD number.
+- **Ghost grading.** Loot, time, close calls and a PERFECT GHOST bonus for
+  the never-seen, judged at the getaway panel as a phantom grade —
+  **S+ PHANTOM** down to D MESSY HEIST — with stars and a score ledger.
+  The cyan-hooded thief is rim-lit and haloed to read at thumbnail size;
+  guards wear their archetype colours (navy patrol, crimson elite, gold
+  lantern keeper) with suspicion bubbles over their heads.
 
 Everything is drawn with canvas shapes — marble floors, glass display cases
 with named treasures, winged statues, candelabra, moon-windows pouring
@@ -79,7 +88,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
   chase state machine, camera brains, hearing
 - `game/src/vision.js` — line of sight, occluded vision-cone polygons,
   lamplight sampling
-- `game/src/tools.js` — smoke bombs, close-call tracker, alarm escalation
+- `game/src/tools.js` — smoke bombs, close-call tracker, the SecurityDirector (alert lighting + escalation), ghost grading
 - `game/src/props.js` — museum set dressing: display cases, velvet ropes,
   moon-windows, candelabra, dust motes, smoke clouds
 - `game/src/render.js` — scene rendering: marble floors, light, cones,
