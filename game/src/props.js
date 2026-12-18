@@ -276,13 +276,13 @@ export function drawSmokeClouds(c, g) {
       const y = cl.y + (p.y - cl.y) * grow + Math.cos(g.time * p.drift * 1.8 + p.phase) * 4 - cl.t * 3;
       const r = p.r * (0.55 + grow * 0.65);
       const grad = c.createRadialGradient(x, y - r * 0.25, 2, x, y, r);
-      grad.addColorStop(0, `rgba(214,226,240,${0.34 * fade})`);
-      grad.addColorStop(0.7, `rgba(168,184,208,${0.22 * fade})`);
-      grad.addColorStop(1, 'rgba(150,168,196,0)');
+      grad.addColorStop(0, `rgba(216,190,255,${0.38 * fade})`);
+      grad.addColorStop(0.7, `rgba(150,110,230,${0.26 * fade})`);
+      grad.addColorStop(1, 'rgba(124,84,214,0)');
       c.fillStyle = grad;
       c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
     }
-    c.fillStyle = `rgba(230,240,252,${0.75 * fade})`;
+    c.fillStyle = `rgba(238,226,255,${0.85 * fade})`;
     c.font = '700 11px "Segoe UI", system-ui, sans-serif';
     c.textAlign = 'center';
     c.fillText('💨 VANISHED', cl.x, cl.y - 66 * grow);

@@ -15,7 +15,7 @@ import { render, TITLE_BUTTONS } from './render.js';
 import { SoundBank } from './audio.js';
 import {
   SMOKE, makeSmokeCloud, playerInSmoke, stepSmoke,
-  makeCloseCallTracker, stepCloseCall, escalation,
+  makeCloseCallTracker, stepCloseCall, escalation, ghostGrade,
 } from './tools.js';
 import { ARCHETYPES } from './guards.js';
 
@@ -172,8 +172,12 @@ function finishLevel() {
   const ghost = g.detections === 0;
   const score = Math.max(100, 1000 + g.lootCount * 150 + (ghost ? 600 : -g.detections * 200) + timeBonus);
   const stars = ghost && g.lootCount >= g.loot.length - 1 ? 3 : score >= 1250 ? 2 : 1;
+  const verdict = ghostGrade({
+    detections: g.detections, loot: g.lootCount, lootTotal: g.loot.length,
+    closeCalls: g.closeCalls.paid, time: g.levelTime,
+  });
   g.lastResult = {
-    score, ghost, stars, grade: stars === 3 ? 'S' : stars === 2 ? 'A' : 'B',
+    score, ghost, stars, grade: verdict.grade, gradeTitle: verdict.title, gradeLine: verdict.line,
     loot: g.lootCount, lootTotal: g.loot.length, detections: g.detections, closeCalls: g.closeCalls.paid,
     time: g.levelTime, timeBonus,
   };
@@ -444,10 +448,10 @@ function stageShot(name) {
     g.time = 9.5; g.levelTime = 47; g.score = 450; g.lootCount = 2;
     g.loot[0].taken = true; g.loot[3].taken = true;
     Object.assign(g.player, { x: 598, y: 398, facing: -0.85, crouching: true, pebbles: 4, smoke: 2 });
-    Object.assign(g.guards[0], { x: 730, y: 258, facing: 2.42, meter: 0.62, state: 'investigate' });
+    Object.assign(g.guards[0], { x: 718, y: 262, facing: 2.42, meter: 0.78, state: 'investigate' });
     Object.assign(g.guards[1], { x: 1045, y: 520, facing: -1.65, meter: 0 });
     g.cameras[0].angle = 2.75; g.cameras[0].meter = 0.3;
-    g.worstMeter = 0.62;
+    g.worstMeter = 0.78;
     g.pebbleFlights.push({ x0: 598, y0: 388, x1: 842, y1: 238, t: 0.52, dur: 1 });
     g.rings.push({ x: 842, y: 238, r: 30, alpha: 0.55, grow: 190 });
     g.banner = { text: '', sub: '', t: 0 };
@@ -455,8 +459,8 @@ function stageShot(name) {
     // The Conservatory security web: laser beam, sweeping cameras, an elite
     // in crimson, and a smoke cloud covering the crossing.
     loadLevel(1, 'play');
-    g.time = 11.2; g.levelTime = 74; g.score = 900; g.lootCount = 3; g.detections = 1;
-    g.alertLabel = 'STIRRED';
+    g.time = 11.2; g.levelTime = 74; g.score = 900; g.lootCount = 3; g.detections = 2;
+    g.alertLabel = 'HUNTING';
     g.loot[0].taken = true; g.loot[1].taken = true; g.loot[4].taken = true;
     Object.assign(g.player, { x: 1100, y: 512, facing: 0.35, crouching: true, pebbles: 3, smoke: 1, inSmoke: true });
     g.smoke.push(makeSmokeCloud(968, 496));
@@ -471,8 +475,8 @@ function stageShot(name) {
     // The Astral Vault climax: Moonstone in hand, elite closing in, twin
     // lasers and both cameras between the thief and the door.
     loadLevel(2, 'play');
-    g.time = 13.7; g.levelTime = 96; g.score = 1750; g.lootCount = 3; g.detections = 1;
-    g.alertLabel = 'STIRRED';
+    g.time = 13.7; g.levelTime = 96; g.score = 1750; g.lootCount = 3; g.detections = 2;
+    g.alertLabel = 'HUNTING';
     g.loot[0].taken = true; g.loot[4].taken = true; g.loot[5].taken = true;
     Object.assign(g.player, { x: 640, y: 252, facing: Math.PI / 2, hasGem: true, pebbles: 3, smoke: 1 });
     Object.assign(g.guards[0], { x: 468, y: 228, facing: 0.42, meter: 0.82, state: 'investigate' });

@@ -62,11 +62,39 @@ export function stepCloseCall(tracker, worstMeter, alarmed) {
   return 0;
 }
 
-// Each detection: patrols +7% speed, investigations linger longer.
+// The SecurityDirector: each detection makes the whole building meaner AND
+// visibly changes its light. CALM is moonlight navy; STIRRED warms the
+// galleries amber; HUNTING drops them into crimson alert with sweeping
+// beacons; LOCKDOWN pulses red. A judge glancing at one frame can read how
+// badly the heist is going from the room's colour alone — escalation is a
+// lighting state, not a HUD footnote. Patrols also walk +7% per detection
+// and investigations linger longer, so a sloppy first half haunts the escape.
+export const SECURITY_LIGHTING = [
+  { label: 'CALM', wash: 'rgba(38,64,120,0.05)', edge: 'rgba(127,232,220,0.10)', beacon: null, pill: '#7fe8dc' },
+  { label: 'STIRRED', wash: 'rgba(255,154,60,0.10)', edge: 'rgba(255,154,60,0.34)', beacon: 'rgba(255,154,60,', pill: '#ff9a3c' },
+  { label: 'HUNTING', wash: 'rgba(232,58,58,0.13)', edge: 'rgba(232,58,58,0.46)', beacon: 'rgba(255,60,60,', pill: '#ff5b5b' },
+  { label: 'LOCKDOWN', wash: 'rgba(200,20,40,0.20)', edge: 'rgba(255,40,60,0.62)', beacon: 'rgba(255,40,60,', pill: '#ff2e4d' },
+];
+
 export function escalation(detections) {
+  const level = Math.min(3, detections);
   return {
+    level,
     patrolMul: 1 + Math.min(4, detections) * 0.07,
     investigateMul: 1 + Math.min(4, detections) * 0.12,
-    label: detections === 0 ? 'CALM' : detections === 1 ? 'STIRRED' : detections === 2 ? 'HUNTING' : 'LOCKDOWN',
+    label: SECURITY_LIGHTING[level].label,
+    lighting: SECURITY_LIGHTING[level],
   };
+}
+
+// Ghost grading: the run is judged like a phantom, not a spreadsheet.
+// Never seen + rich + fast is S+ PHANTOM; every detection drops a full
+// rank, so the grade on the getaway panel tells the story of the night.
+export function ghostGrade({ detections, loot, lootTotal, closeCalls, time }) {
+  if (detections === 0 && loot >= lootTotal - 1 && time <= 110) return { grade: 'S+', title: 'PHANTOM', line: 'Security will swear the Moonstone walked out by itself.' };
+  if (detections === 0) return { grade: 'S', title: 'PERFECT GHOST', line: 'Never seen. Barely even a rumour.' };
+  if (detections === 1 && closeCalls >= 1) return { grade: 'A', title: 'SHADOW', line: 'One glimpse, shrugged off as a trick of the light.' };
+  if (detections === 1) return { grade: 'B', title: 'RUMOUR', line: 'Barely a rumour — but the patrols will talk.' };
+  if (detections === 2) return { grade: 'C', title: 'INTRUDER', line: 'Seen, chased, and still richer than you arrived.' };
+  return { grade: 'D', title: 'MESSY HEIST', line: 'Alarms, shouting, and somehow: rich.' };
 }

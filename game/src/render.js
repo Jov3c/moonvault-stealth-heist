@@ -7,6 +7,7 @@
 import { WORLD } from './levels.js';
 import { conePolygon, lightAt } from './vision.js';
 import { GUARD, CAMERA, ARCHETYPES } from './guards.js';
+import { escalation } from './tools.js';
 import {
   drawMoonWindows, drawDisplayCases, drawRopes, drawBenches,
   drawCandelabra, drawDustMotes, drawSmokeClouds,
@@ -568,14 +569,14 @@ function drawLoot(c, g) {
 // the sentinels — so each reads instantly at screenshot scale. Facing is the
 // +x axis; feet alternate with the walk phase.
 function drawFigure(c, x, y, facing, palette, opts = {}) {
-  const { crouch = 0, walkPhase = 0, moving = false, scale = 1.58 } = opts;
+  const { crouch = 0, walkPhase = 0, moving = false, scale = 1.86 } = opts;
   c.save();
   c.translate(x, y);
   // Ground shadow + a faint team ring so the actor pops off the floor.
-  c.beginPath(); c.ellipse(4, 25, 26, 10, 0, 0, Math.PI * 2);
+  c.beginPath(); c.ellipse(5, 30, 31, 12, 0, 0, Math.PI * 2);
   c.fillStyle = 'rgba(0,0,0,0.46)'; c.fill();
-  c.beginPath(); c.ellipse(0, 23, 25, 9.5, 0, 0, Math.PI * 2);
-  c.strokeStyle = palette.ring; c.lineWidth = 2.2; c.stroke();
+  c.beginPath(); c.ellipse(0, 28, 30, 11.5, 0, 0, Math.PI * 2);
+  c.strokeStyle = palette.ring; c.lineWidth = 3; c.stroke();
   c.rotate(facing);
   c.scale(scale, scale * (1 - crouch * 0.16));
   const bob = moving ? Math.sin(walkPhase) * 1.3 : Math.sin(walkPhase * 0.35) * 0.5;
@@ -601,7 +602,10 @@ function drawFigure(c, x, y, facing, palette, opts = {}) {
   c.ellipse(-7, 0, 17, 15.5 * flare, 0, 0, Math.PI * 2);
   c.fillStyle = palette.cape ?? palette.bodyDark ?? palette.body;
   c.fill();
-  c.strokeStyle = palette.trim; c.lineWidth = 1.6; c.stroke();
+  c.strokeStyle = palette.trim; c.lineWidth = 2.1; c.stroke();
+  // Rim light on the moonward edge: the silhouette pops off any floor.
+  c.beginPath(); c.ellipse(-7, 0, 17, 15.5 * flare, 0, -1.15, 1.15);
+  c.strokeStyle = palette.rim ?? 'rgba(255,233,184,0.85)'; c.lineWidth = 2.6; c.stroke();
   // Feet peeking under the cloak, alternating with the stride.
   const stepA = moving ? Math.sin(walkPhase) * 5.5 : 2;
   const stepB = moving ? Math.sin(walkPhase + Math.PI) * 5.5 : -2;
@@ -705,18 +709,18 @@ const GUARD_PALETTES = {
   patrol: {
     body: '#31497c', bodyDark: '#22355c', shoulders: '#47669f', head: '#e8b98d',
     face: '#f2c79b', trim: '#c9a45c', cap: '#1b2947', boots: '#141c2e',
-    ring: 'rgba(245,201,76,0.28)', epaulettes: true, sash: '#8e2440',
+    ring: 'rgba(245,201,76,0.4)', epaulettes: true, sash: '#8e2440', rim: 'rgba(255,214,120,0.9)',
   },
   elite: {
     body: '#6e2440', bodyDark: '#4a1830', shoulders: '#93355a', head: '#e8b98d',
     face: '#f2c79b', trim: '#f5c94c', cap: '#33101f', boots: '#1c0d14',
-    ring: 'rgba(255,91,116,0.38)', epaulettes: true, sash: '#f5c94c',
+    ring: 'rgba(255,91,116,0.5)', epaulettes: true, sash: '#f5c94c', rim: 'rgba(255,120,140,0.95)',
     cape: '#4a1830', plume: '#e83a3a',
   },
   lantern: {
     body: '#8a6d35', bodyDark: '#5c4a26', shoulders: '#a37c46', head: '#e8b98d',
     face: '#f2c79b', trim: '#ffe6b0', cap: '#40331a', boots: '#1c1608',
-    ring: 'rgba(255,214,120,0.4)', epaulettes: false, sash: '#31497c',
+    ring: 'rgba(255,214,120,0.5)', epaulettes: false, sash: '#31497c', rim: 'rgba(255,230,176,0.95)',
   },
 };
 
@@ -724,7 +728,7 @@ function drawGuard(c, g, guard) {
   drawFigure(c, guard.x, guard.y, guard.facing, GUARD_PALETTES[guard.kind], {
     walkPhase: g.time * 9 + guard.index * 2,
     moving: guard.state !== 'patrol' || guard.wait <= 0,
-    scale: guard.kind === 'elite' ? 1.62 : 1.52,
+    scale: guard.kind === 'elite' ? 1.92 : 1.8,
   });
   // Lantern in hand, swinging as he walks; its glow is the cone's source.
   const swing = Math.sin(g.time * 4.5 + guard.index * 2) * 3;
@@ -742,7 +746,7 @@ function drawGuard(c, g, guard) {
   // Suspicion bubble: ? fills amber, ! is the alarm.
   if (guard.meter > 0.04 || guard.state === 'chase' || guard.state === 'investigate') {
     const chase = guard.state === 'chase';
-    const bx = guard.x, by = guard.y - 46;
+    const bx = guard.x, by = guard.y - 54;
     c.beginPath(); c.arc(bx, by, 14.5, 0, Math.PI * 2);
     c.fillStyle = chase ? '#e83a3a' : 'rgba(16,24,44,0.9)'; c.fill();
     c.strokeStyle = chase ? '#ffb3ab' : '#f5c94c'; c.lineWidth = 2.2; c.stroke();
@@ -759,14 +763,20 @@ function drawGuard(c, g, guard) {
 
 function drawPlayer(c, g) {
   const p = g.player;
-  if (p.hidden) c.globalAlpha = 0.74;
-  if (p.inSmoke) c.globalAlpha = 0.55;
+  // Cyan moon-halo: the thief is findable in a 320px thumbnail, always.
+  const halo = c.createRadialGradient(p.x, p.y, 4, p.x, p.y, 58);
+  halo.addColorStop(0, 'rgba(64,224,208,0.30)');
+  halo.addColorStop(1, 'rgba(64,224,208,0)');
+  c.fillStyle = halo;
+  c.beginPath(); c.arc(p.x, p.y, 58, 0, Math.PI * 2); c.fill();
+  if (p.hidden) c.globalAlpha = 0.78;
+  if (p.inSmoke) c.globalAlpha = 0.6;
   drawFigure(c, p.x, p.y, p.facing, {
-    body: '#12808a', bodyDark: '#0b4a52', shoulders: '#17a2ad', head: '#0b4449',
-    face: '#f2c79b', trim: '#7fe8dc', hood: '#0e5a63', boots: '#0a2e33',
-    ring: 'rgba(127,232,220,0.65)', scarf: '#e85d8a', crescent: true,
-    cape: '#0d3f4a', eyes: '#0b4449',
-  }, { crouch: p.crouching ? 1 : 0, walkPhase: p.walkPhase, moving: p.moving });
+    body: '#14a0ad', bodyDark: '#0b5560', shoulders: '#22c3cf', head: '#0b4449',
+    face: '#f2c79b', trim: '#a5f3ea', hood: '#0e6a74', boots: '#0a2e33',
+    ring: 'rgba(127,232,220,0.85)', scarf: '#ff5d8f', crescent: true,
+    cape: '#0d4a56', eyes: '#0b4449', rim: 'rgba(165,243,234,1)',
+  }, { crouch: p.crouching ? 1 : 0, walkPhase: p.walkPhase, moving: p.moving, scale: 1.98 });
   c.globalAlpha = 1;
   if (p.hasGem) {
     const sx = p.x - Math.cos(p.facing) * 19, sy = p.y - Math.sin(p.facing) * 19 - 10 + Math.sin(g.time * 4) * 2.4;
@@ -783,7 +793,7 @@ function drawPlayer(c, g) {
   // The eye over your head: how close the worst watcher is to certainty.
   const worst = g.worstMeter;
   if (worst > 0.03 && g.mode === 'play') {
-    const x = p.x, y = p.y - 52;
+    const x = p.x, y = p.y - 60;
     c.save();
     c.translate(x, y);
     c.beginPath();
@@ -875,6 +885,41 @@ function drawDarkness(c, g) {
   }
 }
 
+// The SecurityDirector's lighting state: the room itself announces the
+// alert level — amber warmth when STIRRED, crimson wash + sweeping corner
+// beacons when HUNTING, a pulsing red edge in LOCKDOWN.
+function drawSecurityLighting(c, g) {
+  if (g.mode === 'title') return;
+  const { level, lighting } = escalation(g.detections ?? 0);
+  if (level === 0) return;
+  c.fillStyle = lighting.wash;
+  c.fillRect(0, 0, WORLD.w, WORLD.h);
+  const pulse = level >= 3 ? 0.75 + 0.25 * Math.sin(g.time * 5) : 1;
+  const edge = c.createRadialGradient(640, 360, 300, 640, 360, 800);
+  edge.addColorStop(0, 'rgba(0,0,0,0)');
+  edge.addColorStop(1, lighting.edge);
+  c.globalAlpha = pulse;
+  c.fillStyle = edge;
+  c.fillRect(0, 0, WORLD.w, WORLD.h);
+  c.globalAlpha = 1;
+  if (lighting.beacon) {
+    for (const [bx, by, ph] of [[46, 46, 0], [1234, 46, 1.7], [46, 674, 3.1], [1234, 674, 4.6]]) {
+      const sweep = g.time * 1.9 + ph;
+      const grad = c.createRadialGradient(bx, by, 2, bx, by, 190);
+      grad.addColorStop(0, `${lighting.beacon}${0.34 * pulse})`);
+      grad.addColorStop(1, `${lighting.beacon}0)`);
+      c.fillStyle = grad;
+      c.beginPath();
+      c.moveTo(bx, by);
+      c.arc(bx, by, 190, sweep - 0.42, sweep + 0.42);
+      c.closePath(); c.fill();
+      c.beginPath(); c.arc(bx, by, 7, 0, Math.PI * 2);
+      c.fillStyle = level >= 2 ? '#ff5b5b' : '#ff9a3c'; c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1.6; c.stroke();
+    }
+  }
+}
+
 function fmtTime(sec) {
   const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
   return `${m}:${String(s).padStart(2, '0')}`;
@@ -890,10 +935,21 @@ function drawHUD(c, g) {
   roundRect(c, 40, 40, 392, 62, 12); c.stroke();
   c.textAlign = 'left';
   c.fillStyle = '#c9a45c';
-  c.font = `700 12px ${SANS}`;
-  c.fillText(`${g.level.name.toUpperCase()}   ·   ${g.alertLabel ?? 'CALM'}`, 58, 62);
+  c.font = `700 13px ${SANS}`;
+  c.fillText(g.level.name.toUpperCase(), 58, 62);
+  const sec = escalation(g.detections ?? 0);
+  const pillW = 26 + c.measureText(sec.label).width + 34;
+  c.fillStyle = 'rgba(5,9,20,0.75)';
+  roundRect(c, 414 - pillW, 46, pillW, 24, 12); c.fill();
+  c.strokeStyle = sec.lighting.pill; c.lineWidth = 1.8;
+  roundRect(c, 414 - pillW, 46, pillW, 24, 12); c.stroke();
+  c.beginPath(); c.arc(414 - pillW + 15, 58, 4.5, 0, Math.PI * 2);
+  c.fillStyle = sec.lighting.pill; c.fill();
+  c.fillStyle = sec.lighting.pill;
+  c.font = `800 12.5px ${SANS}`;
+  c.fillText(sec.label, 414 - pillW + 26, 62);
   c.fillStyle = '#f2ead8';
-  c.font = `600 18px ${SERIF}`;
+  c.font = `600 20px ${SERIF}`;
   c.fillText(p.hasGem ? '◆  Escape through the EXIT — unseen!' : `◆  Steal ${g.level.gem.label}`, 58, 89);
   // Detection eye + meter, top centre: the whole stealth state in one glance.
   const worst = g.worstMeter;
@@ -935,7 +991,7 @@ function drawHUD(c, g) {
   c.fillText(`${g.score.toLocaleString()}`, 1222, 67);
   c.font = `13px ${SANS}`;
   c.fillStyle = '#aebad2';
-  c.fillText(`◆ loot ${g.lootCount}/${g.loot.length}   ·   ${fmtTime(g.levelTime)}   ·   ${g.detections === 0 ? '👻 GHOST' : `spotted ×${g.detections}`}`, 1222, 91);
+  c.fillText(`◆ loot ${g.lootCount}/${g.loot.length}   ·   ${fmtTime(g.levelTime)}   ·   ${g.detections === 0 ? '👻 S+ PHANTOM pace' : `spotted ×${g.detections}`}`, 1222, 91);
   // Toolkit, bottom left: pebbles, smoke bombs, stance.
   c.textAlign = 'left';
   c.fillStyle = 'rgba(8,14,30,0.82)';
@@ -965,10 +1021,16 @@ function drawHUD(c, g) {
   c.font = `700 13px ${SANS}`;
   c.fillText(p.hidden ? 'HIDDEN' : p.crouching ? 'CROUCHED' : p.sprinting ? 'SPRINTING 🔊' : 'STANDING', 384, 661);
   // Controls hint, bottom right.
+  c.font = `600 13.5px ${SANS}`;
+  const hint = 'WASD move · SHIFT crouch · SPACE sprint · CLICK pebble · Q smoke · E hack · P pause';
+  const hintW = c.measureText(hint).width + 32;
+  c.fillStyle = 'rgba(8,14,30,0.82)';
+  roundRect(c, 1240 - hintW, 672, hintW, 32, 10); c.fill();
+  c.strokeStyle = 'rgba(201,164,92,0.45)'; c.lineWidth = 1.4;
+  roundRect(c, 1240 - hintW, 672, hintW, 32, 10); c.stroke();
   c.textAlign = 'right';
-  c.fillStyle = 'rgba(190,202,224,0.88)';
-  c.font = `12.5px ${SANS}`;
-  c.fillText('WASD move · SHIFT crouch · SPACE sprint · CLICK pebble · Q smoke · E hack · P pause', 1240, 700);
+  c.fillStyle = 'rgba(220,230,248,0.95)';
+  c.fillText(hint, 1224, 693);
   if (g.systemsDown) {
     c.textAlign = 'center';
     c.fillStyle = '#5eeaa0';
@@ -1164,12 +1226,26 @@ function drawEndPanel(c, g) {
     c.fillText(g.mode === 'win' ? 'HEIST COMPLETE' : 'CLEAN GETAWAY', 640, 302);
     if (r) {
       ratingStars(c, 640, 348, r.stars);
-      const rank = r.ghost ? '👻 PERFECT GHOST — never seen'
-        : r.detections === 1 ? '🌙 SHADOW — barely a rumour'
-        : '💨 MESSY HEIST — but rich';
+      // The ghost grade, huge: S+ PHANTOM is the screenshot, the story and
+      // the score in two characters.
+      c.save();
+      c.translate(862, 356); c.rotate(0.1);
+      c.beginPath(); c.arc(0, 0, 47, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(8,20,36,0.92)'; c.fill();
+      c.strokeStyle = r.ghost ? '#7fe8a8' : '#f5c94c'; c.lineWidth = 3.4; c.stroke();
+      c.fillStyle = r.ghost ? '#7fe8a8' : '#ffe9b8';
+      c.font = `800 44px ${SERIF}`;
+      c.fillText(r.grade ?? 'S', 0, 16);
+      c.restore();
+      const rank = `👻 ${r.grade ?? ''} · ${r.gradeTitle ?? 'PERFECT GHOST'}`;
       c.fillStyle = r.ghost ? '#7fe8a8' : '#e8eefc';
-      c.font = `800 22px ${SANS}`;
+      c.font = `800 24px ${SANS}`;
       c.fillText(rank, 640, 388);
+      if (r.gradeLine) {
+        c.fillStyle = '#aebad2';
+        c.font = `italic 14.5px ${SERIF}`;
+        c.fillText(r.gradeLine, 640, 410);
+      }
       // Score ledger, two aligned columns.
       const rows = [
         ['Moonstone secured', '+1000'],
@@ -1180,7 +1256,7 @@ function drawEndPanel(c, g) {
       ].filter(Boolean);
       c.font = `16px ${SANS}`;
       rows.forEach(([label, value], i) => {
-        const y = 424 + i * 26;
+        const y = 442 + i * 25;
         c.textAlign = 'left'; c.fillStyle = '#cdd8ee';
         c.fillText(label, 478, y);
         c.textAlign = 'right'; c.fillStyle = '#ffe9b8';
@@ -1189,11 +1265,11 @@ function drawEndPanel(c, g) {
       c.textAlign = 'center';
       c.fillStyle = '#ffe9b8';
       c.font = `800 26px ${SANS}`;
-      c.fillText(g.mode === 'win' ? `TOTAL  ${g.totalScore.toLocaleString()}` : `SCORE  ${r.score.toLocaleString()}`, 640, 424 + rows.length * 26 + 16);
+      c.fillText(g.mode === 'win' ? `TOTAL  ${g.totalScore.toLocaleString()}` : `SCORE  ${r.score.toLocaleString()}`, 640, 442 + rows.length * 25 + 14);
     }
     c.fillStyle = '#aebad2';
     c.font = `15.5px ${SANS}`;
-    c.fillText(g.mode === 'win' ? 'Press ENTER to play again' : 'Press ENTER for the next heist', 640, 588);
+    c.fillText(g.mode === 'win' ? 'Press ENTER to play again' : 'Press ENTER for the next heist', 640, 606);
   }
 }
 
@@ -1256,6 +1332,7 @@ export function render(c, g, view) {
   drawEffects(c, g);
   drawDustMotes(c, g);
   drawDarkness(c, g);
+  drawSecurityLighting(c, g);
 
   if (g.mode === 'title') drawTitle(c, g);
   else {
