@@ -1,8 +1,8 @@
 # Moonvault — The Art of Disappearing
 
 [![make.fun · best-stealth-game-20261216-1200](https://make.fun/badge/best-stealth-game-20261216-1200.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
-[![rank](https://make.fun/badge/best-stealth-game-20261216-1200/Jov3c/moonvault-stealth-heist/rank.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
-[![reward](https://make.fun/badge/best-stealth-game-20261216-1200/Jov3c/moonvault-stealth-heist/reward.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
+[![rank](https://make.fun/badge/best-stealth-game-20261216-1200/lesspow/moonvault-stealth-heist/rank.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
+[![reward](https://make.fun/badge/best-stealth-game-20261216-1200/lesspow/moonvault-stealth-heist/reward.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
 
 **A cinematic top-down stealth heist.** Slip through a moonlit museum past
 patrolling sentinels and their golden vision cones, steal the Moonstone from
